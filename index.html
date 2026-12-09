@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<title>English Practice - protótipo</title>
+<style>
+:root{--g:#0f3d2e;--l:#c8f169;--bg:#f6f4ec;--card:#fff;--ink:#14231c;--mut:#6b7a72;--bad:#d64545;--ok:#2e9e5b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--g);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0}header small{color:var(--l)}
+main{max-width:680px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
+.big{font-size:22px;line-height:1.35;font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--g);color:#fff;font-weight:600;cursor:pointer;margin:4px 4px 4px 0}
+button.alt{background:var(--l);color:var(--g)}button.ghost{background:#e8e6dc;color:var(--ink)}
+button:disabled{opacity:.5}
+input[type=text],textarea{width:100%;font:inherit;padding:12px;border:2px solid #d9d6c8;border-radius:12px;background:#fff}
+textarea{min-height:80px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;display:flex;overflow-x:auto;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1 0 auto;background:none;color:var(--mut);border-radius:0;margin:0;padding:10px 12px;font-size:12px;min-width:72px}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--g);background:#eef6d8}
+.opt{display:block;width:100%;text-align:left;background:#f1efe5;color:var(--ink);margin:8px 0}
+.opt.right{background:#cdeed9}.opt.wrong{background:#f7d4d4}
+.w-ok{background:#cdeed9;border-radius:4px;padding:0 3px}.w-bad{background:#f7d4d4;border-radius:4px;padding:0 3px;text-decoration:line-through}.w-miss{background:#ffe9a8;border-radius:4px;padding:0 3px}
+.score{font-size:34px;font-weight:800}
+.chat{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.b{padding:10px 14px;border-radius:14px;max-width:85%}.b.ai{background:#eef6d8;align-self:flex-start}.b.me{background:var(--g);color:#fff;align-self:flex-end}
+.scene{font-size:56px;text-align:center;padding:10px;background:linear-gradient(135deg,#eef6d8,#dfe9d0);border-radius:14px;margin-bottom:10px}
+select{font:inherit;padding:8px;border-radius:10px;border:2px solid #d9d6c8}
+.pill{display:inline-block;background:#e8e6dc;border-radius:99px;padding:3px 10px;font-size:12px;margin-right:6px}
+</style>
+</head>
+<body>
+<header><h1>🎧 English Practice <small>protótipo</small></h1><div id="stats" class="mut" style="color:#fff"></div></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+// ---------- data ----------
+const SENTENCES = [
+ {en:"I'm running a little late, can you save me a seat?",pt:"Estou um pouco atrasado, guarda um lugar pra mim?"},
+ {en:"Could you say that again, please?",pt:"Pode repetir, por favor?"},
+ {en:"I've been learning English for two years.",pt:"Estou aprendendo inglês há dois anos."},
+ {en:"What do you do for a living?",pt:"Você trabalha com o quê?"},
+ {en:"I'd like a coffee with milk, please.",pt:"Quero um café com leite, por favor."},
+ {en:"Where is the nearest bus stop?",pt:"Onde fica o ponto de ônibus mais próximo?"},
+ {en:"I think it's going to rain this afternoon.",pt:"Acho que vai chover hoje à tarde."},
+ {en:"Let's meet in front of the cinema at eight.",pt:"Vamos nos encontrar na frente do cinema às oito."},
+ {en:"I didn't understand what he said.",pt:"Não entendi o que ele disse."},
+ {en:"She has already finished her homework.",pt:"Ela já terminou a lição de casa."},
+ {en:"Do you want to grab something to eat?",pt:"Quer comer alguma coisa?"},
+ {en:"I'm looking forward to seeing you.",pt:"Estou ansioso pra te ver."}
+];
+const MEANING = [
+ {en:"It's raining cats and dogs.",lit:"Está chovendo gatos e cachorros.",nat:"Está caindo o maior toró.",bad:"Os animais estão caindo do céu."},
+ {en:"Break a leg!",lit:"Quebre uma perna!",nat:"Boa sorte!",bad:"Cuidado pra não cair!"},
+ {en:"I'm feeling under the weather.",lit:"Estou me sentindo debaixo do tempo.",nat:"Não estou me sentindo bem.",bad:"Estou preso na chuva."},
+ {en:"That test was a piece of cake.",lit:"Aquela prova foi um pedaço de bolo.",nat:"Aquela prova foi moleza.",bad:"Aquela prova foi doce demais."},
+ {en:"Let's call it a day.",lit:"Vamos chamar de um dia.",nat:"Vamos encerrar por hoje.",bad:"Vamos ligar pra ele hoje."},
+ {en:"He spilled the beans.",lit:"Ele derramou os feijões.",nat:"Ele deu com a língua nos dentes.",bad:"Ele fez sujeira na cozinha."},
+ {en:"It costs an arm and a leg.",lit:"Custa um braço e uma perna.",nat:"Custa uma fortuna.",bad:"Custa muito esforço físico."},
+ {en:"I'm all ears.",lit:"Eu sou todo orelhas.",nat:"Pode falar, estou ouvindo.",bad:"Estou com dor de ouvido."}
+];
+const SCENES = [
+ {icon:"☕🧑‍🍳",ctx:"Numa cafeteria. O atendente fala com você.",en:"Hi, what can I get for you today?"},
+ {icon:"✈️🧳",ctx:"No aeroporto, no check-in.",en:"May I see your passport and boarding pass, please?"},
+ {icon:"🏨🛎️",ctx:"Na recepção do hotel.",en:"Your room is on the third floor, and breakfast starts at seven."},
+ {icon:"🚕🌃",ctx:"Dentro de um táxi.",en:"Where to? Traffic is heavy, so it might take twenty minutes."},
+ {icon:"🍽️👩‍🍳",ctx:"Num restaurante.",en:"Are you ready to order, or do you need a few more minutes?"},
+ {icon:"💊🏥",ctx:"Na farmácia.",en:"Take one pill twice a day, after meals."}
+];
+const ROLEPLAYS = {
+ "Cafeteria":["Hi! Welcome in. What can I get for you?","Sure. Would you like that hot or iced?","Great choice. Anything else?","That will be five dollars. Cash or card?"],
+ "Entrevista":["Thanks for coming. Tell me a little about yourself.","Interesting. Why do you want this job?","What is your biggest strength?","Do you have any questions for me?"],
+ "Viagem":["Good morning. Where are you traveling today?","How long will you stay?","What is the purpose of your visit?","Enjoy your stay!"]
+};
+
+const GRAMMAR=[
+ {id:'be',t:'Verbo to be',exp:'I am, you are, he/she/it is, we/they are. Negativo: am not, isn\'t, aren\'t. Pergunta: inverte (Are you ready?).',q:[
+  {q:'She ___ my sister.',o:['is','are','am'],a:0},{q:'They ___ at home.',o:['is','are','am'],a:1},{q:'___ you tired?',o:['Is','Am','Are'],a:2},{q:'I ___ not ready.',o:['am','is','are'],a:0}]},
+ {id:'pres',t:'Present simple',exp:'Rotina e fatos. Com he/she/it, o verbo ganha -s (she works). Negativo e pergunta usam do/does (does she work?).',q:[
+  {q:'He ___ coffee every morning.',o:['drink','drinks','drinking'],a:1},{q:'She ___ like pizza.',o:['don\'t','doesn\'t','isn\'t'],a:1},{q:'___ they live here?',o:['Do','Does','Are'],a:0},{q:'We ___ English on Mondays.',o:['studies','study','studying'],a:1}]},
+ {id:'cont',t:'Present continuous',exp:'Algo acontecendo agora: am/is/are + verbo-ing (I am eating).',q:[
+  {q:'I ___ a movie right now.',o:['watch','am watching','watches'],a:1},{q:'She ___ to music.',o:['is listening','listening','listens'],a:0},{q:'They are ___ dinner.',o:['cook','cooks','cooking'],a:2}]},
+ {id:'past',t:'Past simple',exp:'Passado terminado. Regulares: -ed (worked). Irregulares: go-went, have-had, see-saw. Negativo e pergunta: did + verbo base.',q:[
+  {q:'Yesterday I ___ to school.',o:['go','went','goed'],a:1},{q:'She ___ a movie last night.',o:['watched','watch','watches'],a:0},{q:'Did you ___ him?',o:['saw','see','seen'],a:1},{q:'We didn\'t ___ the news.',o:['heard','hear','hears'],a:1}]},
+ {id:'fut',t:'Futuro: will e going to',exp:'will: decisão na hora e previsões. going to: plano já decidido (I\'m going to travel next week).',q:[
+  {q:'I think it ___ rain tomorrow.',o:['will','is','does'],a:0},{q:'We ___ visit Paris next month. (plano)',o:['will','are going to','go'],a:1},{q:'It\'s cold. I ___ close the window.',o:['will','am going','closed'],a:0}]},
+ {id:'perf',t:'Present perfect',exp:'have/has + particípio. Liga passado e presente: I have lived here for 2 years. Experiências: Have you ever been to Rio?',q:[
+  {q:'I ___ never seen snow.',o:['have','has','am'],a:0},{q:'She ___ lived here since 2020.',o:['have','has','is'],a:1},{q:'Have you ever ___ sushi?',o:['eat','ate','eaten'],a:2}]},
+ {id:'mod',t:'Modais: can, should, must',exp:'can = capacidade, should = conselho, must = obrigação forte. Depois do modal, verbo base sem -s.',q:[
+  {q:'You ___ see a doctor. (conselho)',o:['should','can','are'],a:0},{q:'She can ___ well.',o:['swims','swim','swimming'],a:1},{q:'You ___ wear a seatbelt. (obrigação)',o:['must','might','would'],a:0}]},
+ {id:'comp',t:'Comparativos',exp:'Curto: -er than (taller than). Longo: more + adj + than (more expensive than). Superlativo: the -est / the most.',q:[
+  {q:'This book is ___ than that one.',o:['interesting','more interesting','most interesting'],a:1},{q:'He is ___ than me.',o:['tall','taller','tallest'],a:1},{q:'She is the ___ student.',o:['best','better','good'],a:0}]}
+];
+// ---------- state ----------
+const S = JSON.parse(localStorage.getItem('ep')||'{"xp":0,"streak":0,"last":"","done":0,"key":""}');
+const save=()=>localStorage.setItem('ep',JSON.stringify(S));
+function award(n){const d=new Date().toDateString();if(S.last!==d){const y=new Date(Date.now()-864e5).toDateString();S.streak=S.last===y?S.streak+1:1;S.last=d}S.xp+=n;S.done++;save();stats()}
+function stats(){document.getElementById('stats').textContent=`🔥${S.streak} · ⭐${S.xp} XP`}
+// ---------- speech ----------
+const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+let voices=[];function loadV(){voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'))}
+if('speechSynthesis' in window){loadV();speechSynthesis.onvoiceschanged=loadV}
+function say(t,rate=1){return new Promise(r=>{if(!('speechSynthesis' in window)){r();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=rate;const v=voices.find(v=>/en-US/.test(v.lang))||voices[0];if(v)u.voice=v;u.onend=r;u.onerror=r;speechSynthesis.speak(u)})}
+function listen(){return new Promise((res,rej)=>{if(!SR){rej(new Error('Seu navegador não tem reconhecimento de voz. Use o Chrome (Android/desktop) ou Safari recente.'));return}const r=new SR();r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;r.onresult=e=>res(e.results[0][0].transcript);r.onerror=e=>rej(new Error('Mic: '+e.error));r.onnomatch=()=>res('');r.onend=()=>res('');r.start()})}
+const norm=s=>s.toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(Boolean);
+function diff(target,got){const a=norm(target),b=norm(got);const n=a.length,m=b.length;const L=Array.from({length:n+1},()=>Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ let i=0,j=0,out=[],ok=0;while(i<n&&j<m){if(a[i]===b[j]){out.push(`<span class="w-ok">${a[i]}</span>`);ok++;i++;j++}else if(L[i+1][j]>=L[i][j+1]){out.push(`<span class="w-miss">${a[i]}</span>`);i++}else{out.push(`<span class="w-bad">${b[j]}</span>`);j++}}
+ while(i<n){out.push(`<span class="w-miss">${a[i++]}</span>`)}while(j<m){out.push(`<span class="w-bad">${b[j++]}</span>`)}
+ return {html:out.join(' '),pct:n?Math.round(100*ok/Math.max(n,m)):0}}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const $=s=>document.querySelector(s);const app=$('#app');
+// ---------- tabs ----------
+const TABS=[['home','🏠','Trilha'],['gram','📘','Gramática'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa']];
+function nav(t){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${k===t?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('')}
+function go(t){speechSynthesis&&speechSynthesis.cancel();nav(t);V[t]();window.scrollTo(0,0)}
+const V={};
+V.home=()=>{const gd=S.gram||{};const u=GRAMMAR.map((g,i)=>`<button class="opt" onclick="openG(${i})">${gd[g.id]!=null?'✅':'📘'} Unidade ${i+1}: ${g.t} <span class="pill">${gd[g.id]!=null?gd[g.id]+'%':'novo'}</span></button>`).join('');
+app.innerHTML=`<div class="card"><div class="big">Aprenda inglês do zero, tudo aqui.</div><p class="mut">Trilha: gramática, listening, escrita, expressões e fala. Roda no navegador, grátis. Progresso salvo neste aparelho.</p><div class="mut">${S.done} exercícios · ${S.xp} XP · sequência ${S.streak} dia(s)</div></div>
+<div class="card"><b>Trilha de gramática</b>${u}</div>
+<div class="card"><b>Prática diária</b><p><button class="alt" onclick="go('dict')">✍️ Ditado</button><button class="alt" onclick="go('mean')">🧠 Sentido</button><button class="alt" onclick="go('scene')">🎬 Cena</button><button class="alt" onclick="go('shadow')">🗣️ Shadowing</button><button class="alt" onclick="go('talk')">💬 Conversa</button></p></div>`};
+V.gram=()=>V.home();
+let gI=0,gQ=0,gOk=0;
+function openG(i){gI=i;gQ=0;gOk=0;nav('gram');const g=GRAMMAR[i];app.innerHTML=`<div class="card"><div class="mut">Unidade ${i+1}</div><div class="big">${g.t}</div><p>${g.exp}</p><button class="alt" onclick="gQuiz()">Fazer o quiz →</button> <button class="ghost" onclick="go('home')">Voltar</button></div>`;window.scrollTo(0,0)}
+function gQuiz(){const g=GRAMMAR[gI];if(gQ>=g.q.length){const p=Math.round(100*gOk/g.q.length);S.gram=S.gram||{};S.gram[g.id]=Math.max(p,S.gram[g.id]||0);save();app.innerHTML=`<div class="card"><div class="score">${p}%</div><p>${gOk} de ${g.q.length} certas.</p><button onclick="openG(${gI})">Rever</button><button class="alt" onclick="openG(${Math.min(gI+1,GRAMMAR.length-1)})">Próxima unidade →</button><button class="ghost" onclick="go('home')">Trilha</button></div>`;return}
+const q=g.q[gQ];app.innerHTML=`<div class="card"><div class="mut">${g.t} · ${gQ+1}/${g.q.length}</div><div class="big">${q.q}</div>${q.o.map((o,k)=>`<button class="opt" data-k="${k}" onclick="gAns(this)">${o}</button>`).join('')}<div id="res"></div></div>`}
+function gAns(b){const q=GRAMMAR[gI].q[gQ];const k=+b.dataset.k;document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.k===q.a)x.classList.add('right')});if(k!==q.a)b.classList.add('wrong');else gOk++;award(k===q.a?5:1);gQ++;$('#res').innerHTML=`<button onclick="gQuiz()">Continuar →</button>`}
+// dictation
+let dI=0;
+V.dict=()=>{const s=pick(SENTENCES);dI=s;app.innerHTML=`<div class="card"><div class="mut">Ditado</div><div class="big">Ouça e escreva o que ouviu.</div><button onclick="say(dI.en)">▶️ Ouvir</button><button class="ghost" onclick="say(dI.en,.6)">🐢 Devagar</button><p><textarea id="ans" placeholder="Escreva aqui em inglês"></textarea></p><button class="alt" onclick="checkDict()">Conferir</button><div id="res"></div></div>`;setTimeout(()=>say(dI.en),300)};
+function checkDict(){const r=diff(dI.en,$('#ans').value);award(r.pct>=80?10:5);$('#res').innerHTML=`<div class="score">${r.pct}%</div><p>${r.html}</p><p class="mut">Verde: certo · riscado: sobrou/errado · amarelo: faltou</p><p><b>${dI.en}</b><br><span class="mut">${dI.pt}</span></p><button onclick="V.dict()">Próxima →</button>`}
+// shadowing
+let sh=null;
+V.shadow=()=>{sh=pick(SENTENCES);app.innerHTML=`<div class="card"><div class="mut">Shadowing</div><div class="big">${sh.en}</div><div class="mut">${sh.pt}</div><p><button onclick="say(sh.en)">▶️ Ouvir</button><button class="ghost" onclick="say(sh.en,.7)">🐢 Devagar</button><button class="alt" id="mic" onclick="doShadow()">🎤 Repetir</button></p><div id="res"></div></div>`};
+async function doShadow(){const b=$('#mic');b.disabled=true;b.textContent='🎤 Ouvindo...';try{const t=await listen();const r=diff(sh.en,t);award(r.pct>=80?10:5);$('#res').innerHTML=`<div class="score">${r.pct}%</div><p class="mut">Você disse: "${t||'(nada captado)'}"</p><p>${r.html}</p><button onclick="V.shadow()">Próxima →</button>`}catch(e){$('#res').innerHTML=`<p style="color:var(--bad)">${e.message}</p>`}b.disabled=false;b.textContent='🎤 Repetir'}
+// meaning
+let mq=null;
+V.mean=()=>{mq=pick(MEANING);const o=shuffle([{t:mq.nat,ok:1},{t:mq.lit},{t:mq.bad}]);app.innerHTML=`<div class="card"><div class="mut">Tradução por sentido</div><div class="big">"${mq.en}"</div><button class="ghost" onclick="say(mq.en)">▶️ Ouvir</button><p class="mut">Qual tradução soa natural em português?</p>${o.map((x,i)=>`<button class="opt" data-ok="${x.ok?1:0}" onclick="ansM(this)">${x.t}</button>`).join('')}<div id="res"></div></div>`};
+function ansM(b){const ok=b.dataset.ok==='1';document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x.dataset.ok==='1')x.classList.add('right')});if(!ok)b.classList.add('wrong');award(ok?10:2);$('#res').innerHTML=`<p>${ok?'✅ Isso!':'❌ Quase.'} Literal: <i>${mq.lit}</i><br>Natural: <b>${mq.nat}</b></p><button onclick="V.mean()">Próxima →</button>`}
+// scene
+let sc=null;
+V.scene=()=>{sc=pick(SCENES);app.innerHTML=`<div class="card"><div class="mut">Cena + escuta</div><div class="scene">${sc.icon}</div><p>${sc.ctx}</p><button onclick="say(sc.en)">▶️ Ouvir a fala</button><button class="ghost" onclick="say(sc.en,.65)">🐢 Devagar</button><p class="mut">Ouça o que foi dito e escreva.</p><textarea id="ans"></textarea><button class="alt" onclick="checkScene()">Conferir</button><div id="res"></div></div>`;setTimeout(()=>say(sc.en),300)};
+function checkScene(){const r=diff(sc.en,$('#ans').value);award(r.pct>=80?10:5);$('#res').innerHTML=`<div class="score">${r.pct}%</div><p>${r.html}</p><p><b>${sc.en}</b></p><button onclick="V.scene()">Próxima →</button>`}
+// talk
+let tk={name:'Cafeteria',step:0,hist:[]};
+V.talk=()=>{app.innerHTML=`<div class="card"><div class="mut">Conversa por voz</div><p>Cenário: <select id="sel" onchange="startTalk()">${Object.keys(ROLEPLAYS).map(k=>`<option>${k}</option>`).join('')}</select></p><div class="chat" id="chat"></div><button class="alt" id="mic" onclick="turn()">🎤 Responder</button><button class="ghost" onclick="startTalk()">Recomeçar</button><details style="margin-top:10px"><summary class="mut">IA de verdade (opcional)</summary><p class="mut">Cole sua chave grátis do Google AI Studio. Fica só neste aparelho e a conversa passa a ser livre com o Gemini.</p><input type="text" id="key" placeholder="chave Gemini (opcional)" value="${S.key||''}" onchange="S.key=this.value.trim();save()"></details><p id="err" style="color:var(--bad)"></p></div>`;startTalk()};
+function bub(c,t){const d=document.createElement('div');d.className='b '+c;d.textContent=t;$('#chat').appendChild(d);d.scrollIntoView()}
+function startTalk(){tk={name:$('#sel').value,step:0,hist:[]};$('#chat').innerHTML='';const l=ROLEPLAYS[tk.name][0];bub('ai',l);tk.hist.push({role:'model',parts:[{text:l}]});say(l)}
+async function turn(){const b=$('#mic');b.disabled=true;b.textContent='🎤 Ouvindo...';$('#err').textContent='';try{const t=await listen();if(!t){$('#err').textContent='Não captei nada. Tente de novo.'}else{bub('me',t);tk.hist.push({role:'user',parts:[{text:t}]});award(5);let reply;
+ if(S.key){try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(S.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:`You are a friendly English conversation partner in a "${tk.name}" role-play. Reply in 1-2 short sentences, at A2-B1 level, and ask a follow-up. If the learner made a clear grammar mistake, add a very short correction in parentheses.`}]},contents:tk.hist})});const j=await r.json();reply=j.candidates?.[0]?.content?.parts?.[0]?.text}catch(e){}}
+ if(!reply){tk.step++;const sc=ROLEPLAYS[tk.name];reply=sc[Math.min(tk.step,sc.length-1)];if(tk.step>=sc.length)reply="Nice talking to you! Press restart to try another round."}
+ bub('ai',reply);tk.hist.push({role:'model',parts:[{text:reply}]});await say(reply.replace(/\(.*?\)/g,''))}}catch(e){$('#err').textContent=e.message}b.disabled=false;b.textContent='🎤 Responder'}
+stats();go('home');
+</script>
+</body>
+</html>
