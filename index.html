@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
 header{background:var(--g);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
-header h1{font-size:18px;margin:0}header small{color:var(--l)}
+header h1{font-size:18px;margin:0}header small{color:var(--l)}#stats{white-space:nowrap;font-size:13px}@media(max-width:480px){header h1 small{display:none}}
 main{max-width:680px;margin:0 auto;padding:16px}
 .card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
 .big{font-size:22px;line-height:1.35;font-weight:600}
@@ -118,7 +118,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const $=s=>document.querySelector(s);const app=$('#app');
 // ---------- tabs ----------
-const TABS=[['home','🏠','Trilha'],['gram','📘','Gramática'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa']];
+const TABS=[['home','🏠','Trilha'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa']];
 function nav(t){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${k===t?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('')}
 function go(t){speechSynthesis&&speechSynthesis.cancel();nav(t);V[t]();window.scrollTo(0,0)}
 const V={};
@@ -128,7 +128,7 @@ app.innerHTML=`<div class="card"><div class="big">Aprenda inglês do zero, tudo 
 <div class="card"><b>Prática diária</b><p><button class="alt" onclick="go('dict')">✍️ Ditado</button><button class="alt" onclick="go('mean')">🧠 Sentido</button><button class="alt" onclick="go('scene')">🎬 Cena</button><button class="alt" onclick="go('shadow')">🗣️ Shadowing</button><button class="alt" onclick="go('talk')">💬 Conversa</button></p></div>`};
 V.gram=()=>V.home();
 let gI=0,gQ=0,gOk=0;
-function openG(i){gI=i;gQ=0;gOk=0;nav('gram');const g=GRAMMAR[i];app.innerHTML=`<div class="card"><div class="mut">Unidade ${i+1}</div><div class="big">${g.t}</div><p>${g.exp}</p><button class="alt" onclick="gQuiz()">Fazer o quiz →</button> <button class="ghost" onclick="go('home')">Voltar</button></div>`;window.scrollTo(0,0)}
+function openG(i){gI=i;gQ=0;gOk=0;nav('home');const g=GRAMMAR[i];app.innerHTML=`<div class="card"><div class="mut">Unidade ${i+1}</div><div class="big">${g.t}</div><p>${g.exp}</p><button class="alt" onclick="gQuiz()">Fazer o quiz →</button> <button class="ghost" onclick="go('home')">Voltar</button></div>`;window.scrollTo(0,0)}
 function gQuiz(){const g=GRAMMAR[gI];if(gQ>=g.q.length){const p=Math.round(100*gOk/g.q.length);S.gram=S.gram||{};S.gram[g.id]=Math.max(p,S.gram[g.id]||0);save();app.innerHTML=`<div class="card"><div class="score">${p}%</div><p>${gOk} de ${g.q.length} certas.</p><button onclick="openG(${gI})">Rever</button><button class="alt" onclick="openG(${Math.min(gI+1,GRAMMAR.length-1)})">Próxima unidade →</button><button class="ghost" onclick="go('home')">Trilha</button></div>`;return}
 const q=g.q[gQ];app.innerHTML=`<div class="card"><div class="mut">${g.t} · ${gQ+1}/${g.q.length}</div><div class="big">${q.q}</div>${q.o.map((o,k)=>`<button class="opt" data-k="${k}" onclick="gAns(this)">${o}</button>`).join('')}<div id="res"></div></div>`}
 function gAns(b){const q=GRAMMAR[gI].q[gQ];const k=+b.dataset.k;document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.k===q.a)x.classList.add('right')});if(k!==q.a)b.classList.add('wrong');else gOk++;award(k===q.a?5:1);gQ++;$('#res').innerHTML=`<button onclick="gQuiz()">Continuar →</button>`}
