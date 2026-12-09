@@ -120,14 +120,14 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const $=s=>document.querySelector(s);const app=$('#app');
 // ---------- tabs ----------
-const TABS=[['home','🏠','Trilha'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa'],['call','📞','Ligação']];
+const TABS=[['home','🏠','Trilha'],['rot','🗓️','Rotina'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa'],['call','📞','Ligação']];
 function nav(t){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${k===t?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('')}
 function go(t){speechSynthesis&&speechSynthesis.cancel();if(typeof C!=='undefined'&&C)callStop();nav(t);V[t]();window.scrollTo(0,0)}
 const V={};
 V.home=()=>{const gd=S.gram||{};const u=GRAMMAR.map((g,i)=>`<button class="opt" onclick="openG(${i})">${gd[g.id]!=null?'✅':'📘'} Unidade ${i+1}: ${g.t} <span class="pill">${gd[g.id]!=null?gd[g.id]+'%':'novo'}</span></button>`).join('');
 app.innerHTML=`<div class="card"><div class="big">Aprenda inglês do zero, tudo aqui.</div><p class="mut">Trilha: gramática, listening, escrita, expressões e fala. Roda no navegador, grátis. Progresso salvo neste aparelho.</p><div class="mut">${S.done} exercícios · ${S.xp} XP · sequência ${S.streak} dia(s)</div></div>
 <div class="card"><b>Trilha de gramática</b>${u}</div>
-<div class="card"><b>Prática diária</b><p><button class="alt" onclick="go('dict')">✍️ Ditado</button><button class="alt" onclick="go('mean')">🧠 Sentido</button><button class="alt" onclick="go('scene')">🎬 Cena</button><button class="alt" onclick="go('shadow')">🗣️ Shadowing</button><button class="alt" onclick="go('talk')">💬 Conversa</button></p></div>`};
+<div class="card"><b>Em breve</b><p class="mut">Repetição espaçada (estilo Anki) e treino de palavras · escrita e tradução PT→EN corrigida por sentido · ditado de séries e clipes do YouTube · estante de professores e podcasts · loja de e-books e cursos.</p></div><div class="card"><b>Prática diária</b><p><button class="alt" onclick="go('dict')">✍️ Ditado</button><button class="alt" onclick="go('mean')">🧠 Sentido</button><button class="alt" onclick="go('scene')">🎬 Cena</button><button class="alt" onclick="go('shadow')">🗣️ Shadowing</button><button class="alt" onclick="go('talk')">💬 Conversa</button></p></div>`};
 V.gram=()=>V.home();
 let gI=0,gQ=0,gOk=0;
 function openG(i){gI=i;gQ=0;gOk=0;nav('home');const g=GRAMMAR[i];app.innerHTML=`<div class="card"><div class="mut">Unidade ${i+1}</div><div class="big">${g.t}</div><p>${g.exp}</p><button class="alt" onclick="gQuiz()">Fazer o quiz →</button> <button class="ghost" onclick="go('home')">Voltar</button></div>`;window.scrollTo(0,0)}
@@ -221,6 +221,46 @@ async function freeStart(me,lvl){
  while(C===me&&!me.closed){cStatus('listen');let u='';try{u=await listen()}catch(e){throw e}if(C!==me)return;if(!u)continue;cAdd('me',u);award(5);me.hist.push({role:'user',content:u});cStatus('think');
   const r=await askAI(me.hist,lvl);if(C!==me)return;me.hist.push({role:'assistant',content:r});cAdd('ai',r);cStatus('speak');await freeSay(r)}}
 function freeSay(t){return new Promise(r=>{if(!('speechSynthesis' in window)){r();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;const v=voices.find(v=>/en-US/.test(v.lang))||voices[0];if(v)u.voice=v;u.onend=r;u.onerror=r;speechSynthesis.speak(u)})}
+// ---------- routine builder ----------
+const MODS={call:['📞','Ligação com a Lumi','call',true],shadow:['🗣️','Shadowing','shadow',true],dict:['✍️','Ditado','dict',false],gram:['📘','Gramática','home',false],mean:['🧠','Tradução por sentido','mean',false],scene:['🎬','Cena + escuta','scene',false]};
+const WINS={wake:{n:'Ao acordar',t:'07:00',m:15,ok:['mean','scene','dict','gram'],quiet:true},commute:{n:'Trajeto (ônibus/caminhada)',t:'08:00',m:30,ok:['scene','mean','dict'],quiet:false},lunch:{n:'Intervalo / almoço',t:'12:30',m:20,ok:['mean','gram','scene'],quiet:false},afternoon:{n:'Tarde livre',t:'15:30',m:45,ok:['gram','dict','scene','call','shadow','mean'],quiet:true},evening:{n:'Noite',t:'20:00',m:45,ok:['call','shadow','gram','dict','scene','mean'],quiet:true},bed:{n:'Antes de dormir',t:'22:00',m:15,ok:['mean','scene','dict'],quiet:true}};
+const GOALS={talk:{n:'Falar com confiança',w:{call:30,shadow:25,dict:15,gram:15,mean:10,scene:5}},work:{n:'Inglês para o trabalho',w:{call:25,shadow:15,dict:15,gram:30,mean:10,scene:5}},travel:{n:'Viajar',w:{call:25,shadow:20,dict:10,gram:10,mean:10,scene:25}},general:{n:'Equilibrado',w:{call:20,shadow:15,dict:20,gram:20,mean:15,scene:10}}};
+const DAYS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const R=()=>S.routine||(S.routine={form:{goal:'talk',level:'A2',total:60,days:[1,2,3,4,5,6],wins:{evening:{on:true,t:'20:00',m:45},commute:{on:true,t:'08:00',m:15},lunch:{on:false,t:'12:30',m:15}},work:'sim'},plan:null,done:{}});
+function weekKey(){const d=new Date();d.setDate(d.getDate()-d.getDay());return d.toISOString().slice(0,10)}
+function buildPlan(f){const winKeys=Object.keys(f.wins).filter(k=>f.wins[k].on&&f.wins[k].m>0);const cap=winKeys.reduce((a,k)=>a+f.wins[k].m,0);const total=Math.min(f.total,cap);const days={};
+ f.days.forEach((d,di)=>{const w={...GOALS[f.goal].w};if(di%2===1){const a=w.call;w.call=w.shadow;w.shadow=a}if(d===0||d===6){w.gram=Math.round(w.gram*.6);w.scene+=10}
+  const sum=Object.values(w).reduce((a,b)=>a+b,0);const target={};Object.keys(w).forEach(k=>target[k]=Math.max(0,Math.round(total*w[k]/sum/5)*5));
+  const left={};winKeys.forEach(k=>left[k]=Math.min(f.wins[k].m,total));const blocks={};winKeys.forEach(k=>blocks[k]=[]);
+  const order=Object.keys(target).sort((a,b)=>(MODS[b][3]-MODS[a][3])||(target[b]-target[a]));
+  const take=(mod,min,pool)=>{let rem=min;for(const k of pool){if(rem<=0)break;if(!WINS[k].ok.includes(mod)||left[k]<=0)continue;const m=Math.min(rem,left[k]);if(m<=0)continue;const ex=blocks[k].find(b=>b.mod===mod);if(ex)ex.min+=m;else blocks[k].push({mod,min:m});left[k]-=m;rem-=m}return rem};
+  const quiet=winKeys.filter(k=>WINS[k].quiet).sort((a,b)=>f.wins[b].m-f.wins[a].m);const all=winKeys.slice().sort((a,b)=>f.wins[b].m-f.wins[a].m);
+  const over=[];order.forEach(mod=>{if(target[mod]<=0)return;let r=take(mod,target[mod],MODS[mod][3]?quiet:all);if(r>0)over.push([mod,r])});
+  over.forEach(([mod,r])=>take(mod,r,all));
+  // leftover capacity to fill total
+  let spare=total-winKeys.reduce((a,k)=>a+blocks[k].reduce((x,b)=>x+b.min,0),0);const fillOrder=['call','shadow','dict','gram','mean','scene'];if(spare>0)for(const mod of fillOrder){if(spare<=0)break;spare=take(mod,spare,all)}
+  winKeys.forEach(k=>{const bl=blocks[k];while(bl.length>1){const sm=bl.filter(b=>b.min<10).sort((a,b)=>a.min-b.min)[0];if(!sm)break;bl.splice(bl.indexOf(sm),1);const big=bl.slice().sort((a,b)=>b.min-a.min)[0];big.min+=sm.min}});
+  days[d]=winKeys.map(k=>({win:k,time:f.wins[k].t,items:blocks[k].filter(b=>b.min>0)})).filter(x=>x.items.length).sort((a,b)=>a.time.localeCompare(b.time))});
+ return {days,total,cap,asked:f.total,built:new Date().toISOString().slice(0,10)}}
+V.rot=()=>{const r=R();r.plan?routineView():routineForm()};
+function routineForm(){const f=R().form;const wins=Object.keys(WINS).map(k=>{const w=f.wins[k]||{on:false,t:WINS[k].t,m:WINS[k].m};return `<div style="margin:6px 0;padding:8px;background:#f1efe5;border-radius:10px"><label><input type="checkbox" id="w-${k}" ${w.on?'checked':''}> <b>${WINS[k].n}</b></label><br><span class="mut">hora </span><input type="time" id="wt-${k}" value="${w.t}" style="font:inherit"> <span class="mut">minutos livres </span><input type="number" id="wm-${k}" value="${w.m}" min="5" max="120" step="5" style="font:inherit;width:70px"></div>`}).join('');
+ app.innerHTML=`<div class="card"><div class="mut">Rotina personalizada</div><div class="big">Monte seu estudo de ~1h por dia</div><p class="mut">Responda sobre sua rotina. O plano é montado no seu aparelho, sem enviar nada.</p>
+<p><b>1. Seu objetivo</b><br><select id="rg">${Object.entries(GOALS).map(([k,g])=>`<option value="${k}" ${f.goal===k?'selected':''}>${g.n}</option>`).join('')}</select></p>
+<p><b>2. Seu nível</b><br><select id="rl">${['A1','A2','B1','B2'].map(l=>`<option ${f.level===l?'selected':''}>${l}</option>`).join('')}</select></p>
+<p><b>3. Quanto tempo por dia quer estudar?</b><br><select id="rt">${[30,45,60,90].map(m=>`<option value="${m}" ${f.total===m?'selected':''}>${m} min</option>`).join('')}</select></p>
+<p><b>4. Quais dias da semana?</b><br>${[1,2,3,4,5,6,0].map(d=>`<label style="margin-right:10px"><input type="checkbox" class="rd" value="${d}" ${f.days.includes(d)?'checked':''}> ${DAYS[d]}</label>`).join('')}</p>
+<p><b>5. Quando você tem tempo livre?</b><br><span class="mut">Marque os momentos do seu dia, ajuste a hora e quantos minutos tem.</span></p>${wins}
+<button class="alt" onclick="routineSave()">Montar minha rotina</button><p id="rerr" style="color:var(--bad)"></p></div>`}
+function routineSave(){const r=R();const f={goal:$('#rg').value,level:$('#rl').value,total:+$('#rt').value,days:[...document.querySelectorAll('.rd:checked')].map(x=>+x.value),wins:{}};Object.keys(WINS).forEach(k=>{f.wins[k]={on:$('#w-'+k).checked,t:$('#wt-'+k).value||WINS[k].t,m:Math.max(5,+$('#wm-'+k).value||0)}});
+ if(!f.days.length){$('#rerr').textContent='Marque pelo menos um dia.';return}if(!Object.values(f.wins).some(w=>w.on)){$('#rerr').textContent='Marque pelo menos um momento livre do dia.';return}
+ r.form=f;r.plan=buildPlan(f);r.done={};save();routineView()}
+function routineView(){const r=R(),p=r.plan,f=r.form,wk=weekKey();const dn=r.done[wk]||{};const today=new Date().getDay();
+ const order=[1,2,3,4,5,6,0].filter(d=>p.days[d]);let n=0,dc=0;order.forEach(d=>p.days[d].forEach((b,bi)=>b.items.forEach((it,ii)=>{n++;if(dn[d+'-'+bi+'-'+ii])dc++})));
+ const warn=p.cap<p.asked?`<p style="color:var(--bad)">Seu tempo livre soma ${p.cap} min, então o plano ficou em ${p.total} min por dia (você pediu ${p.asked}). Para chegar em ${p.asked}, abra mais um momento livre.</p>`:'';
+ const card=d=>`<div class="card" ${d===today?'style="border:2px solid var(--l)"':''}><b>${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</b> ${d===today?'<span class="pill">hoje</span>':''} <span class="mut">${p.days[d].reduce((a,b)=>a+b.items.reduce((x,i)=>x+i.min,0),0)} min</span>${p.days[d].map((b,bi)=>`<div style="margin-top:10px"><div class="mut">${b.time} · ${WINS[b.win].n}</div>${b.items.map((it,ii)=>{const k=d+'-'+bi+'-'+ii;const m=MODS[it.mod];return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><input type="checkbox" ${dn[k]?'checked':''} onchange="routineTick('${k}',this.checked)"><span style="flex:1">${m[0]} <b>${it.min} min</b> ${m[1]}</span><button class="ghost" style="padding:6px 10px;margin:0" onclick="go('${m[2]}')">Abrir</button></div>`}).join('')}</div>`).join('')}</div>`;
+ app.innerHTML=`<div class="card"><div class="mut">Sua rotina</div><div class="big">${GOALS[f.goal].n} · nível ${f.level}</div><p class="mut">${order.length} dias por semana, cerca de ${p.total} min por dia. Esta semana: ${dc} de ${n} blocos feitos.</p>${warn}<button class="ghost" onclick="routineForm()">Refazer respostas</button><button class="ghost" onclick="routineCopy()">Copiar plano</button><p id="rmsg" class="mut"></p></div>${order.map(card).join('')}`}
+function routineTick(k,v){const r=R(),wk=weekKey();r.done[wk]=r.done[wk]||{};r.done[wk][k]=v;if(v)award(5);save();routineView()}
+function routineCopy(){const r=R(),p=r.plan;const t=[ 'Minha rotina de inglês ('+GOALS[r.form.goal].n+')'].concat([1,2,3,4,5,6,0].filter(d=>p.days[d]).map(d=>DAYS[d]+': '+p.days[d].map(b=>b.time+' '+b.items.map(i=>i.min+'min '+MODS[i.mod][1]).join(' + ')).join(' | '))).join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('#rmsg').textContent='Plano copiado.').catch(()=>$('#rmsg').textContent='Não consegui copiar neste navegador.')}
 stats();go('home');
 </script>
 </body>
