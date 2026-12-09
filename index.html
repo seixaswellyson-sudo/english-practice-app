@@ -34,14 +34,6 @@ nav button.on{color:var(--g);background:#eef6d8}
 select{font:inherit;padding:8px;border-radius:10px;border:2px solid #d9d6c8}
 .pill{display:inline-block;background:#e8e6dc;border-radius:99px;padding:3px 10px;font-size:12px;margin-right:6px}
 
-.mascot{display:block;margin:0 auto;width:210px;height:210px}
-.mascot .mouth{transition:d .07s}
-.mascot.bob{animation:bob 2.4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px)}}
-.mascot .lid{animation:blink 4s infinite;transform-origin:center;transform-box:fill-box}
-@keyframes blink{0%,94%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
-.ring{stroke:#c8f169;stroke-width:5;fill:none;opacity:0}.listening .ring{animation:pulse 1.2s infinite}
-@keyframes pulse{0%{opacity:.9;r:78}100%{opacity:0;r:98}}
 .status{text-align:center;font-weight:600;color:var(--g);min-height:24px}
 </style>
 </head>
@@ -128,9 +120,9 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const $=s=>document.querySelector(s);const app=$('#app');
 // ---------- tabs ----------
-const TABS=[['home','🏠','Trilha'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa'],['mas','🧑‍🎤','Boneco']];
+const TABS=[['home','🏠','Trilha'],['dict','✍️','Ditado'],['shadow','🗣️','Shadowing'],['mean','🧠','Sentido'],['scene','🎬','Cena'],['talk','💬','Conversa'],['call','📞','Ligação']];
 function nav(t){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${k===t?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('')}
-function go(t){speechSynthesis&&speechSynthesis.cancel();nav(t);V[t]();window.scrollTo(0,0)}
+function go(t){speechSynthesis&&speechSynthesis.cancel();if(typeof C!=='undefined'&&C)callStop();nav(t);V[t]();window.scrollTo(0,0)}
 const V={};
 V.home=()=>{const gd=S.gram||{};const u=GRAMMAR.map((g,i)=>`<button class="opt" onclick="openG(${i})">${gd[g.id]!=null?'✅':'📘'} Unidade ${i+1}: ${g.t} <span class="pill">${gd[g.id]!=null?gd[g.id]+'%':'novo'}</span></button>`).join('');
 app.innerHTML=`<div class="card"><div class="big">Aprenda inglês do zero, tudo aqui.</div><p class="mut">Trilha: gramática, listening, escrita, expressões e fala. Roda no navegador, grátis. Progresso salvo neste aparelho.</p><div class="mut">${S.done} exercícios · ${S.xp} XP · sequência ${S.streak} dia(s)</div></div>
@@ -168,45 +160,67 @@ async function turn(){const b=$('#mic');b.disabled=true;b.textContent='🎤 Ouvi
  if(!reply){tk.step++;const sc=ROLEPLAYS[tk.name];reply=sc[Math.min(tk.step,sc.length-1)];if(tk.step>=sc.length)reply="Nice talking to you! Press restart to try another round."}
  bub('ai',reply);tk.hist.push({role:'model',parts:[{text:reply}]});await say(reply.replace(/\(.*?\)/g,''))}}catch(e){$('#err').textContent=e.message}b.disabled=false;b.textContent='🎤 Responder'}
 
-// ---------- mascot ----------
-const MASCOT=`<svg id="mas" class="mascot bob" viewBox="0 0 220 220" aria-label="Lumi">
-<circle class="ring" cx="110" cy="115" r="78"/>
-<ellipse cx="110" cy="205" rx="52" ry="8" fill="#0002"/>
-<path d="M38 118a72 72 0 0 1 144 0v42a40 40 0 0 1-40 40H78a40 40 0 0 1-40-40z" fill="#c8f169" stroke="#0f3d2e" stroke-width="5"/>
-<path d="M60 40q-14-26 10-32 4 16 12 26M160 40q14-26-10-32-4 16-12 26" fill="#0f3d2e"/>
-<circle cx="82" cy="108" r="17" fill="#fff" stroke="#0f3d2e" stroke-width="4"/><circle cx="138" cy="108" r="17" fill="#fff" stroke="#0f3d2e" stroke-width="4"/>
-<circle id="pl" cx="84" cy="110" r="8" fill="#0f3d2e"/><circle id="pr" cx="136" cy="110" r="8" fill="#0f3d2e"/>
-<rect class="lid" x="63" y="90" width="38" height="36" rx="18" fill="#c8f169"/><rect class="lid" x="119" y="90" width="38" height="36" rx="18" fill="#c8f169"/>
-<ellipse cx="60" cy="140" rx="9" ry="5" fill="#f4a3a3" opacity=".7"/><ellipse cx="160" cy="140" rx="9" ry="5" fill="#f4a3a3" opacity=".7"/>
-<path id="mo" class="mouth" d="M88 148q22 14 44 0" fill="none" stroke="#0f3d2e" stroke-width="5" stroke-linecap="round"/>
-</svg>`;
-let mo=null,mTimer=null,mTalk=[],mAuto=true;
-const MOUTH=["M88 148q22 14 44 0","M90 146q20 4 40 0","M92 146q18 22 36 0Z","M96 146q14 30 28 0Z","M90 148q20 8 40 0"];
-function mouth(i,fill){const m=$('#mo');if(!m)return;m.setAttribute('d',MOUTH[i]);m.setAttribute('fill',fill?'#7a1f2b':'none')}
-function mSpeak(t){return new Promise(r=>{if(!('speechSynthesis' in window)){r();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;const v=voices.find(v=>/en-US/.test(v.lang))||voices[0];if(v)u.voice=v;
- const done=()=>{clearInterval(mTimer);mouth(0,false);r()};u.onstart=()=>{let k=0;mTimer=setInterval(()=>{k++;mouth(1+((k*7)%4),true)},110)};u.onend=done;u.onerror=done;speechSynthesis.speak(u)})}
-function mStatus(t){const e=$('#mst');if(e)e.textContent=t}
-function mAdd(c,t){const d=document.createElement('div');d.className='b '+c;d.textContent=t;$('#mchat').appendChild(d);d.scrollIntoView({block:'nearest'})}
-const MPROMPT=lvl=>`You are Lumi, a cheerful small green monster who is an English conversation partner for a Brazilian learner at ${lvl} level. Speak only English. Reply in at most 2 short, simple sentences and end with one easy question. If the learner makes a clear mistake, first say the corrected sentence briefly like "You can say: ...". Never use emojis or lists.`;
+// ---------- call (voice orb) ----------
+const MPROMPT=lvl=>`You are Lumi, a warm English speaking coach on a phone call with a Brazilian learner at ${lvl} level. Speak only English, slowly and clearly. Keep each turn to 1-2 short sentences and end with one easy question. If the learner makes a clear mistake, say the corrected sentence briefly ("You can say: ...") and continue. If they speak Portuguese, gently ask them to try in English. No emojis, no lists.`;
 async function askAI(hist,lvl){
- if(S.key){try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(S.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:MPROMPT(lvl)}]},contents:hist.map(h=>({role:h.role==='assistant'?'model':'user',parts:[{text:h.content}]}))})});const j=await r.json();const t=j.candidates?.[0]?.content?.parts?.[0]?.text;if(t)return {t:t.trim(),src:'Gemini (sua chave)'}}catch(e){}}
  const c=new AbortController();setTimeout(()=>c.abort(),20000);
  const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'system',content:MPROMPT(lvl)},...hist]})});
- const j=await r.json();const t=j.choices?.[0]?.message?.content;if(!t)throw new Error('A IA grátis não respondeu agora. Tente de novo em instantes ou cole uma chave Gemini.');return {t:t.trim(),src:'Pollinations (grátis)'}}
-V.mas=()=>{app.innerHTML=`<div class="card" id="mcard"><div class="mut">Converse com a Lumi</div>${MASCOT}<div class="status" id="mst">Toque no microfone e fale em inglês</div>
-<div class="chat" id="mchat"></div>
-<button class="alt" id="mmic" onclick="mTurn()">🎤 Falar</button><button class="ghost" onclick="mStart()">Recomeçar</button>
-<p><input type="text" id="mtxt" placeholder="ou digite em inglês e Enter" onkeydown="if(event.key==='Enter'){mSend(this.value);this.value=''}"></p>
-<p class="mut">Nível: <select id="mlvl"><option>A1 (iniciante)</option><option selected>A2 (básico)</option><option>B1 (intermediário)</option><option>B2 (avançado)</option></select>
- <label><input type="checkbox" id="mauto" checked onchange="mAuto=this.checked"> ouvir de novo sozinho</label></p>
-<details><summary class="mut">IA usada</summary><p class="mut">Padrão: serviço grátis Pollinations (sem chave; o texto que você fala é enviado a ele). Melhor: cole sua chave grátis do Google AI Studio em "Conversa → IA de verdade". Ela fica só neste aparelho.</p></details><p id="merr" style="color:var(--bad)"></p></div>`;mStart()};
-let mH=[];
-async function mStart(){speechSynthesis&&speechSynthesis.cancel();mH=[];$('#mchat').innerHTML='';mAuto=$('#mauto').checked;const t="Hi! I'm Lumi. What's your name, and how is your day going?";mH.push({role:'assistant',content:t});mAdd('ai',t);mStatus('Lumi está falando...');await mSpeak(t);mStatus('Sua vez!')}
-async function mSend(text){text=(text||'').trim();if(!text||!$('#mas'))return;$('#merr').textContent='';mAdd('me',text);mH.push({role:'user',content:text});award(5);mStatus('Lumi está pensando...');
- try{const r=await askAI(mH,$('#mlvl').value);mH.push({role:'assistant',content:r.t});mAdd('ai',r.t);mStatus('Lumi está falando...');await mSpeak(r.t);mStatus('Sua vez! ('+r.src+')');return true}catch(e){$('#merr').textContent=e.message;mStatus('Tente de novo');return false}}
-async function mTurn(){const b=$('#mmic'),svg=$('#mas');if(!b||!svg)return;speechSynthesis.cancel();b.disabled=true;svg.classList.add('listening');mStatus('Ouvindo você...');
- try{const t=await listen();svg.classList.remove('listening');if(!$('#mas'))return;if(!t){mStatus('Não captei. Toque e fale de novo.');}else{const ok=await mSend(t);if(ok&&mAuto&&$('#mmic')){b.disabled=false;return mTurn()}}}catch(e){svg.classList.remove('listening');$('#merr').textContent=e.message;mStatus('Use o campo de texto se o mic não funcionar')}
- if($('#mmic')){b.disabled=false}}
+ const j=await r.json();const t=j.choices?.[0]?.message?.content;if(!t)throw new Error('A IA grátis não respondeu agora. Tente de novo.');return t.trim()}
+const ORB={lvl:0,sm:0,mode:'idle',on:false};
+function rms(an){if(!an)return 0;const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const v of d){const x=(v-128)/128;s+=x*x}return Math.min(1,Math.sqrt(s/d.length)*4)}
+function orbLoop(){const cv=$('#orb');if(!cv){ORB.on=false;return}const x=cv.getContext('2d'),W=cv.width,H=cv.height,t=performance.now()/1000;
+ let l=0;if(ORB.mode==='speak')l=C&&C.outAn?rms(C.outAn):(.35+.3*Math.sin(t*14)*Math.sin(t*5.3));else if(ORB.mode==='listen')l=C&&C.inAn?rms(C.inAn)*.6:.05;else if(ORB.mode==='think')l=.1+.05*Math.sin(t*6);
+ ORB.sm=ORB.sm*.82+Math.max(0,l)*.18;const r=62+ORB.sm*60,col={speak:[200,241,105],listen:[110,200,255],think:[255,209,102],idle:[150,180,165]}[ORB.mode]||[150,180,165];
+ x.clearRect(0,0,W,H);const g=x.createRadialGradient(W/2,H/2,r*.2,W/2,H/2,r*2);g.addColorStop(0,`rgba(${col},.55)`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(0,0,W,H);
+ for(let k=0;k<3;k++){x.beginPath();for(let a=0;a<=64;a++){const th=a/64*Math.PI*2;const rr=r+k*9+Math.sin(th*(3+k)+t*(2+k))*(3+ORB.sm*16);const px=W/2+Math.cos(th)*rr,py=H/2+Math.sin(th)*rr;a?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.strokeStyle=`rgba(${col},${.9-k*.25})`;x.lineWidth=3-k*.7;x.stroke()}
+ x.beginPath();x.arc(W/2,H/2,r-6,0,7);x.fillStyle=`rgba(${col},.9)`;x.fill();requestAnimationFrame(orbLoop)}
+let C=null;
+const STATE={idle:'Toque em Ligar',listen:'Ouvindo você...',speak:'Lumi está falando...',think:'Lumi está pensando...'};
+function cStatus(m,extra){ORB.mode=m;const e=$('#cst');if(e)e.textContent=extra||STATE[m]}
+function cAdd(c,t,reuse){const box=$('#cchat');if(!box)return null;if(reuse){reuse.textContent+=t;return reuse}const d=document.createElement('div');d.className='b '+c;d.textContent=t;box.appendChild(d);d.scrollIntoView({block:'nearest'});return d}
+V.call=()=>{if(C)callStop();app.innerHTML=`<div class="card"><div class="mut">Ligação com a Lumi</div><canvas id="orb" width="320" height="260" style="width:100%;max-width:340px;display:block;margin:0 auto"></canvas><div class="status" id="cst">Toque em Ligar</div>
+<div class="chat" id="cchat" style="max-height:30vh"></div>
+<p style="text-align:center"><button class="alt" id="cbtn" onclick="callToggle()">📞 Ligar</button><button class="ghost" id="cmute" onclick="callMute()" style="display:none">🎙️ Mudo</button></p>
+<p class="mut">Modo: <b id="cmode">${S.key?'ao vivo (Gemini Live, sua chave)':'grátis sem chave (voz do navegador + IA grátis)'}</b></p>
+<details ${S.key?'':'open'}><summary class="mut">Chave Gemini grátis (recomendado)</summary><p class="mut">Com a chave, a conversa é de verdade em tempo real: ela te escuta e responde por voz, como telefone, e você pode interromper. Pegue em aistudio.google.com/apikey (grátis, sem cartão). A chave fica só neste aparelho.</p><input type="text" id="ckey" placeholder="cole a chave aqui" value="${S.key||''}" onchange="S.key=this.value.trim();save();$('#cmode').textContent=S.key?'ao vivo (Gemini Live, sua chave)':'grátis sem chave (voz do navegador + IA grátis)'"></details>
+<p class="mut">Nível: <select id="clvl"><option>A1 (iniciante)</option><option selected>A2 (básico)</option><option>B1 (intermediário)</option><option>B2 (avançado)</option></select> Voz: <select id="cvoice"><option>Puck</option><option>Kore</option><option>Aoede</option><option>Charon</option></select></p>
+<p class="mut">Use fones de ouvido para ela não se ouvir.</p><p id="cerr" style="color:var(--bad)"></p></div>`;if(!ORB.on){ORB.on=true}orbLoop();cStatus('idle')};
+function callToggle(){C?callStop():callStart()}
+function callMute(){if(!C)return;C.muted=!C.muted;C.stream&&C.stream.getAudioTracks().forEach(t=>t.enabled=!C.muted);$('#cmute').textContent=C.muted?'🔇 Mudo ativo':'🎙️ Mudo'}
+function callStop(){speechSynthesis&&speechSynthesis.cancel();if(C){C.closed=true;try{C.ws&&C.ws.close()}catch(e){}try{C.proc&&(C.proc.onaudioprocess=null)}catch(e){}C.stream&&C.stream.getTracks().forEach(t=>t.stop());try{C.ac&&C.ac.close()}catch(e){}}C=null;const b=$('#cbtn');if(b){b.textContent='📞 Ligar';$('#cmute').style.display='none'}cStatus('idle')}
+function b64(buf){let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+async function callStart(){const err=$('#cerr');err.textContent='';$('#cchat').innerHTML='';$('#cbtn').textContent='📵 Desligar';$('#cmute').style.display='inline-block';const lvl=$('#clvl').value,voice=$('#cvoice').value;
+ C={closed:false,muted:false,lvl,hist:[]};const me=C;
+ try{
+  if(S.key){await liveStart(me,lvl,voice)}else{await freeStart(me,lvl)}
+ }catch(e){if(C===me){err.textContent=e.message;callStop()}}}
+async function liveStart(me,lvl,voice){
+ const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(()=>{throw new Error('Preciso do microfone. Libere a permissão no navegador.')});
+ const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();await ac.resume();
+ me.stream=stream;me.ac=ac;const src=ac.createMediaStreamSource(stream);const inAn=ac.createAnalyser();inAn.fftSize=512;src.connect(inAn);me.inAn=inAn;
+ const outAn=ac.createAnalyser();outAn.fftSize=512;outAn.connect(ac.destination);me.outAn=outAn;
+ const proc=ac.createScriptProcessor(2048,1,1);const mute=ac.createGain();mute.gain.value=0;src.connect(proc);proc.connect(mute);mute.connect(ac.destination);me.proc=proc;
+ let ready=false,next=0,srcs=[],curMe=null,curAi=null,lastRole='';
+ const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(S.key));me.ws=ws;cStatus('think','Conectando...');
+ ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/gemini-4-live',generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}},systemInstruction:{parts:[{text:MPROMPT(lvl)}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
+ proc.onaudioprocess=e=>{if(!ready||ws.readyState!==1||me.muted)return;const f=e.inputBuffer.getChannelData(0),ratio=ac.sampleRate/16000,n=Math.floor(f.length/ratio),o=new Int16Array(n);for(let i=0;i<n;i++){let a=0,c=0;for(let j=Math.floor(i*ratio);j<Math.floor((i+1)*ratio)&&j<f.length;j++){a+=f[j];c++}const v=Math.max(-1,Math.min(1,a/(c||1)));o[i]=v*32767}ws.send(JSON.stringify({realtimeInput:{audio:{data:b64(o.buffer),mimeType:'audio/pcm;rate=16000'}}}))};
+ const play=d=>{const bin=atob(d),n=bin.length>>1,fl=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;fl[i]=v/32768}const buf=ac.createBuffer(1,n,24000);buf.copyToChannel(fl,0);const s=ac.createBufferSource();s.buffer=buf;s.connect(outAn);const t=Math.max(ac.currentTime+.02,next);s.start(t);next=t+buf.duration;srcs.push(s);s.onended=()=>{srcs=srcs.filter(x=>x!==s);if(!srcs.length&&!me.closed)cStatus('listen')};cStatus('speak')};
+ ws.onmessage=async ev=>{if(me.closed)return;const raw=typeof ev.data==='string'?ev.data:await ev.data.text();let m;try{m=JSON.parse(raw)}catch(e){return}
+  if(m.setupComplete){ready=true;cStatus('think','Chamando...');ws.send(JSON.stringify({realtimeInput:{text:'The call just started. Greet me in one short sentence and ask my name.'}}));return}
+  if(m.goAway){$('#cerr').textContent='O Google vai encerrar esta ligação em instantes (limite de tempo da sessão).'}
+  const sc=m.serverContent;if(!sc)return;
+  if(sc.interrupted){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];next=0;cStatus('listen')}
+  for(const p of sc.modelTurn?.parts||[]){if(p.inlineData&&p.inlineData.data)play(p.inlineData.data)}
+  if(sc.inputTranscription&&sc.inputTranscription.text){if(lastRole!=='me'){curMe=null;lastRole='me';award(3)}curMe=cAdd('me',sc.inputTranscription.text,curMe)}
+  if(sc.outputTranscription&&sc.outputTranscription.text){if(lastRole!=='ai'){curAi=null;lastRole='ai'}curAi=cAdd('ai',sc.outputTranscription.text,curAi)}};
+ ws.onerror=()=>{};
+ ws.onclose=ev=>{if(me.closed)return;let msg='Ligação encerrada.';if(!ready)msg=ev.code===1008||/api key|permission|invalid/i.test(ev.reason||'')?'A chave foi recusada pelo Google. Confira a chave.':'Não consegui conectar ('+ev.code+(ev.reason?': '+ev.reason.slice(0,120):'')+'). Pode ser limite grátis ou chave inválida.';else if(ev.reason)msg+=' '+ev.reason.slice(0,140);else msg+=' Sessões grátis têm limite de tempo; ligue de novo.';$('#cerr').textContent=msg;callStop()}}
+async function freeStart(me,lvl){
+ if(!SR)throw new Error('Este navegador não tem reconhecimento de voz. Use o Chrome, ou cole a chave Gemini.');
+ const t="Hi! I'm Lumi. What's your name?";me.hist.push({role:'assistant',content:t});cAdd('ai',t);cStatus('speak');await freeSay(t);
+ while(C===me&&!me.closed){cStatus('listen');let u='';try{u=await listen()}catch(e){throw e}if(C!==me)return;if(!u)continue;cAdd('me',u);award(5);me.hist.push({role:'user',content:u});cStatus('think');
+  const r=await askAI(me.hist,lvl);if(C!==me)return;me.hist.push({role:'assistant',content:r});cAdd('ai',r);cStatus('speak');await freeSay(r)}}
+function freeSay(t){return new Promise(r=>{if(!('speechSynthesis' in window)){r();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;const v=voices.find(v=>/en-US/.test(v.lang))||voices[0];if(v)u.voice=v;u.onend=r;u.onerror=r;speechSynthesis.speak(u)})}
 stats();go('home');
 </script>
 </body>
